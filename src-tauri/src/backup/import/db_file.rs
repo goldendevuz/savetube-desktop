@@ -52,8 +52,9 @@ pub fn copy_to_temp(source: &Path, entry_name: &str) -> Result<TempDb, ImportErr
         let suffix = format!("/{entry_name}");
         let name = archive
             .file_names()
+            .filter_map(Result::ok)
             .find(|name| *name == entry_name || name.ends_with(&suffix))
-            .map(str::to_string)
+            .map(std::borrow::Cow::into_owned)
             .ok_or(ImportError::InvalidFormat)?;
         copy_bounded(archive.by_name(&name)?, &temp.path)?;
     } else {

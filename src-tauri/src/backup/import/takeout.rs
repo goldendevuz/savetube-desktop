@@ -98,7 +98,10 @@ fn read_archive(
         if entry.is_dir() {
             continue;
         }
-        let name = entry.name().to_string();
+        // An entry whose name can't be decoded is none of the files we read.
+        let Ok(name) = entry.name().map(std::borrow::Cow::into_owned) else {
+            continue;
+        };
         let english_history = name.to_ascii_lowercase().ends_with(ENGLISH_WATCH_HISTORY);
         let bounded = entry.take(MAX_ACTIVITY_BYTES);
         if english_history || is_history_entry(&name, "html") {
@@ -295,8 +298,9 @@ pub fn read_likes_file(path: &Path) -> Result<Found, ImportError> {
         let mut archive = open_zip(path)?;
         let name = archive
             .file_names()
+            .filter_map(Result::ok)
             .find(|name| is_my_activity_entry(name))
-            .map(str::to_string)
+            .map(std::borrow::Cow::into_owned)
             .ok_or(ImportError::NoLikes)?;
         let entry = archive.by_name(&name)?;
         read_activity_json(entry.take(MAX_ACTIVITY_BYTES), false)
